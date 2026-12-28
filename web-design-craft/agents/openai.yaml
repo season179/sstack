@@ -1,0 +1,4 @@
+interface:
+  display_name: "Web Design Craft"
+  short_description: "Simplify interfaces and refine hierarchy, lighting and motion"
+  default_prompt: "Use $web-design-craft to remove clutter, clarify the main action and refine feedback where it helps."
