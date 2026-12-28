@@ -1,5 +1,5 @@
 {
-  "name": "season-claude-plugins",
+  "name": "sstack",
   "owner": {
     "name": "Season Saw",
     "email": "season.saw@gmail.com"
@@ -112,6 +112,14 @@
       "author": { "name": "Season Saw" },
       "keywords": ["tavily", "search", "rag", "web-scraping", "ai-sdk"],
       "category": "ai"
+    },
+    {
+      "name": "web-design-craft",
+      "source": "./web-design-craft",
+      "description": "Build and review web interfaces with 30 mandatory checks for usability, layout, accessibility, and motion.",
+      "author": { "name": "Season Saw" },
+      "keywords": ["web-design", "ui", "ux", "accessibility", "motion"],
+      "category": "design"
     },
     {
       "name": "xlsx",

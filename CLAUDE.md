@@ -5,7 +5,7 @@ Guidance for Claude Code when working with this plugin marketplace repository.
 ## Repository Structure
 
 ```
-season-claude-plugins/
+sstack/
 ├── .claude-plugin/
 │   └── marketplace.json    # Plugin registry
 ├── <plugin-name>/
