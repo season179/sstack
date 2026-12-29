@@ -353,6 +353,19 @@ fn launcher_builds_in_a_cache_and_preserves_the_command_line_interface() {
         assert_eq!(String::from_utf8_lossy(&output.stderr).lines().count(), 1);
     }
 
+    // Toolchains can keep their own files in TMPDIR, such as macOS's xcrun_db.
+    fs::write(temp.join("toolchain-state"), "unrelated").unwrap();
+    let fallback_caches = || {
+        entries(&temp)
+            .into_iter()
+            .filter(|path| {
+                path.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("web-design-craft-")
+            })
+            .collect::<Vec<_>>()
+    };
     std::thread::scope(|scope| {
         let first = scope.spawn(|| run(&mut launcher("", &temp), &input));
         let second = run(&mut launcher("relative home", &temp), &input);
@@ -361,8 +374,8 @@ fn launcher_builds_in_a_cache_and_preserves_the_command_line_interface() {
     });
     assert!(!project.join("relative home").exists());
 
-    // Move that build to where XDG_CACHE_HOME puts it. An empty temp proves it was used.
-    let caches = entries(&temp);
+    // Move that build to XDG_CACHE_HOME and check that no fallback cache reappears.
+    let caches = fallback_caches();
     assert_eq!(caches.len(), 1, "one private cache: {caches:?}");
     let versions = entries(&caches[0]);
     assert_eq!(versions.len(), 1);
@@ -379,6 +392,10 @@ fn launcher_builds_in_a_cache_and_preserves_the_command_line_interface() {
     assert_summary(&run(cached().arg("my results.json"), ""), 0, all_pass());
     assert_rejected(&run(cached().args(["a", "b c"]), ""), "argument \"b c\"");
     assert_eq!(run(cached().arg("-"), "{}").status.code(), Some(2));
-    assert!(entries(&temp).is_empty());
+    assert!(fallback_caches().is_empty());
+    assert_eq!(
+        fs::read(temp.join("toolchain-state")).unwrap(),
+        b"unrelated"
+    );
     assert!(!scripts.join("target").exists());
 }
