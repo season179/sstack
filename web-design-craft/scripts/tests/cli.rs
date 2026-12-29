@@ -278,7 +278,7 @@ fn command_line_errors_are_reported() {
     }
 }
 
-/// One cold build covers the launcher. Every later run reuses that build.
+/// Concurrent first runs must publish one usable binary and leave no build trees.
 #[cfg(unix)]
 #[test]
 fn launcher_builds_in_a_cache_and_preserves_the_command_line_interface() {
@@ -347,15 +347,23 @@ fn launcher_builds_in_a_cache_and_preserves_the_command_line_interface() {
         assert_eq!(String::from_utf8_lossy(&output.stderr).lines().count(), 1);
     }
 
-    // The first run builds, so it also proves that the build leaves stdin alone.
-    for home in ["", "relative home"] {
-        assert_summary(&run(&mut launcher(home, &temp), &input), 0, all_pass());
-        assert!(!project.join("relative home").exists());
-    }
+    std::thread::scope(|scope| {
+        let first = scope.spawn(|| run(&mut launcher("", &temp), &input));
+        let second = run(&mut launcher("relative home", &temp), &input);
+        assert_summary(&first.join().unwrap(), 0, all_pass());
+        assert_summary(&second, 0, all_pass());
+    });
+    assert!(!project.join("relative home").exists());
 
     // Move that build to where XDG_CACHE_HOME puts it. An empty temp proves it was used.
     let caches = entries(&temp);
     assert_eq!(caches.len(), 1, "one private cache: {caches:?}");
+    let versions = entries(&caches[0]);
+    assert_eq!(versions.len(), 1);
+    assert_eq!(
+        entries(&versions[0]),
+        [versions[0].join("validate_checklist")]
+    );
     fs::rename(&caches[0], xdg.join("web-design-craft")).expect("cache is moved");
     let cached = || {
         let mut command = launcher("", &temp);

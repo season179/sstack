@@ -63,10 +63,13 @@ if [ ! -x "$binary" ]; then
         unset CARGO_BUILD_TARGET RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
         host=$(rustc -vV | sed -n 's/^host: //p')
         [ -n "$host" ] || exit 2
-        cargo build --quiet --release --locked --target "$host" --target-dir "$cache/$key" || exit 2
-        # Publish a complete binary even when two first runs overlap.
-        cp -p "$cache/$key/$host/release/validate_checklist" "$binary.$$" &&
-            mv -f "$binary.$$" "$binary"
+        # Cargo can replace a shared output before another launcher publishes it.
+        # Isolate concurrent builds, then rename on the same filesystem.
+        mkdir -p "$cache/$key" || exit 2
+        build=$(mktemp -d "$cache/$key/build.XXXXXXXX") || exit 2
+        trap 'rm -rf "$build"' EXIT
+        cargo build --quiet --release --locked --target "$host" --target-dir "$build" || exit 2
+        mv -f "$build/$host/release/validate_checklist" "$binary"
     ) </dev/null >&2 || die "cannot build the validator"
 fi
 exec "$binary" "$@"
