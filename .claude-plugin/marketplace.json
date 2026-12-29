@@ -34,6 +34,14 @@
       "category": "developer-tools"
     },
     {
+      "name": "code-architecture",
+      "source": "./code-architecture",
+      "description": "Design, review and refactor code. Use for architecture reviews, design patterns, project structure and deciding where logic belongs when rules repeat or changes ripple across modules.",
+      "author": { "name": "Season Saw" },
+      "keywords": ["architecture", "design-patterns", "refactoring", "project-structure"],
+      "category": "architecture"
+    },
+    {
       "name": "creating-mermaid-diagrams",
       "source": "./creating-mermaid-diagrams",
       "description": "Creates visually appealing MermaidJS diagrams with proper layout, alignment, and structure. Use when generating flowcharts, sequence diagrams, class diagrams, ER diagrams, state diagrams, Gantt charts, pie charts, mindmaps, or any MermaidJS visualization. Triggers on requests for diagrams, flowcharts, visual workflows, architecture diagrams, or when .mmd files are involved.",
