@@ -9,7 +9,7 @@ When studying a reference, watch the supplied footage or record and watch the li
 - **Product stories.** Let a preview assemble as its feature enters view. Keep the headline and action usable immediately and scrolling under the visitor’s control. For playful illustrations, vary pauses, ease toward the pointer with a weaker response at a distance, and settle on exit.
 - **Workflows.** Keep repeated actions fast. Slide a shared indicator between tabs or expand a summary into its editor in place. Preserve the anchor, focus and scroll position through opening and closing. For a large menu, a soft blur or dimming can bring it forward. Keep the underlying page in place and return focus on close.
 - **Changing data.** Link the same item across views. Focusing a row can highlight its chart point and selecting the point can identify the row. Emphasize only changed values. Tie live cues to confirmed activity and remove them when it ends. Give stale, failed and completed states distinct, readable feedback.
-- **Reading.** Keep text still. Indicate the current section in the contents list.
+- **Reading.** Keep text and sections visible and still as the reader scrolls, without blanket scroll fade-ins. Indicate the current section in the contents list.
 
 ## Keep lighting and selection distinct
 
@@ -29,6 +29,7 @@ Skip pointer tracking on touch and with reduced motion. Keep actions clear witho
 ## Record and watch the relevant states
 
 - **Entrances.** Start recording on a blank page before navigation. Capture the first frame, the settled state and a few seconds of idle behavior. For staggered lists, include a tall viewport (around 1400 px high or more) to catch later rows appearing out of sequence.
+- **Scrolling.** Record scrolling briskly down, jumping to a mid-page anchor and scrolling back up. Confirm that content is already visible instead of flashing blank, fading in late or replaying, and recheck with `prefers-reduced-motion`.
 - **Interactions.** Exercise the real action, then reverse or interrupt it. Watch for jumps, lag, lost focus, replay and distracting movement. Test reduced motion, keyboard and touch where relevant.
 - **Lighting.** In each theme, record a slow pass across edges and gaps, a fast reversal and an exit. Watch for seams, lingering highlights or lost contrast. Confirm that hover, focus and selection stay distinct.
 

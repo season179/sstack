@@ -36,7 +36,7 @@ Then install individual plugins:
 | **design-system-extractor** | Extract design tokens from websites/screenshots |
 | **data-table-patterns** | TanStack Table patterns with shadcn/ui (grouping, pinning, filtering) |
 | **creating-mermaid-diagrams** | MermaidJS diagrams with proper layout |
-| **[web-design-craft](web-design-craft/SKILL.md)** | Build and review web interfaces with 30 mandatory design checks |
+| **[web-design-craft](web-design-craft/SKILL.md)** | Build and review web interfaces with 31 mandatory design checks |
 
 ### Developer Tools
 

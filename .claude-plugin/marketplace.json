@@ -116,7 +116,7 @@
     {
       "name": "web-design-craft",
       "source": "./web-design-craft",
-      "description": "Build and review web interfaces with 30 mandatory checks for usability, layout, accessibility, and motion.",
+      "description": "Build and review web interfaces with 31 mandatory checks for usability, layout, accessibility, and motion.",
       "author": { "name": "Season Saw" },
       "keywords": ["web-design", "ui", "ux", "accessibility", "motion"],
       "category": "design"
