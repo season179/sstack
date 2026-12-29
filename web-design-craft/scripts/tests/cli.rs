@@ -29,7 +29,7 @@ fn run(command: &mut Command, input: impl AsRef<[u8]>) -> Output {
 }
 
 fn validate(document: &Value) -> Output {
-    run(Command::new(BINARY).arg("-"), &document.to_string())
+    run(Command::new(BINARY).arg("-"), document.to_string())
 }
 
 #[track_caller]
