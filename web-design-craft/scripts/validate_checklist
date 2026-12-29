@@ -64,8 +64,9 @@ if [ ! -x "$binary" ]; then
         host=$(rustc -vV | sed -n 's/^host: //p')
         [ -n "$host" ] || exit 2
         cargo build --quiet --release --locked --target "$host" --target-dir "$cache/$key" || exit 2
-        # Publish only a complete binary. Another concurrent build may have won.
-        ln "$cache/$key/$host/release/validate_checklist" "$binary" 2>/dev/null || [ -x "$binary" ]
+        # Publish a complete binary even when two first runs overlap.
+        cp -p "$cache/$key/$host/release/validate_checklist" "$binary.$$" &&
+            mv -f "$binary.$$" "$binary"
     ) </dev/null >&2 || die "cannot build the validator"
 fi
 exec "$binary" "$@"

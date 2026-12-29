@@ -15,7 +15,7 @@ fn passing_rows() -> Vec<Value> {
     (1..=32).map(row).collect()
 }
 
-fn run(command: &mut Command, input: &str) -> Output {
+fn run(command: &mut Command, input: impl AsRef<[u8]>) -> Output {
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -23,7 +23,7 @@ fn run(command: &mut Command, input: &str) -> Output {
         .spawn()
         .expect("command starts");
     let mut stdin = child.stdin.take().expect("stdin is piped");
-    stdin.write_all(input.as_bytes()).expect("input is read");
+    stdin.write_all(input.as_ref()).expect("input is read");
     drop(stdin);
     child.wait_with_output().expect("command finishes")
 }
@@ -124,32 +124,247 @@ fn all_not_applicable_does_not_pass() {
     assert_summary(&validate(&document), 1, expected);
 }
 
-/// The launcher must build outside the skill and pass everything through.
+#[test]
+fn details_need_specific_visible_text() {
+    let filler = [
+        "",
+        " -- !",
+        "N/A",
+        "TODO: tbd",
+        "ＰＡＳＳ",                         // Fullwidth letters
+        "ﬁne",                              // Ligature
+        "ver\u{ad}ified",                   // Soft hyphen
+        "p\u{200b}ass",                     // Zero-width space
+        "\u{2060}\u{feff}",                 // Format controls only
+        "\u{115f}\u{1160}\u{3164}\u{ffa0}", // Hangul fillers only
+    ];
+    for text in filler {
+        let mut rows = passing_rows();
+        rows[0]["evidence"] = json!(text);
+        let message = "item 1 (id 01): \"evidence\" needs specific text";
+        assert_rejected(&validate(&json!(rows)), message);
+    }
+
+    let specific = [
+        "OK button closes the dialog",
+        "16px",
+        "Étiquette lisible",
+        "间距一致",
+        "\u{200b}Label fits",
+    ];
+    for text in specific {
+        let mut rows = passing_rows();
+        rows[0]["evidence"] = json!(text);
+        assert_summary(&validate(&json!(rows)), 0, all_pass());
+    }
+}
+
+#[test]
+fn invalid_rows_are_rejected() {
+    let cases = [
+        (json!("01"), "item 1: must be an object"),
+        (
+            json!({"status": "Pass", "evidence": "One label"}),
+            "\"id\" is required",
+        ),
+        (
+            json!({"id": 1, "status": "Pass", "evidence": "One label"}),
+            "unknown id 1.",
+        ),
+        (
+            json!({"id": "1", "status": "Pass", "evidence": "One label"}),
+            "unknown id \"1\"",
+        ),
+        (
+            json!({"id": "01", "evidence": "One label"}),
+            "\"status\" is required",
+        ),
+        (
+            json!({"id": "01", "status": "pass", "evidence": "One label"}),
+            "unknown status \"pass\"",
+        ),
+        (
+            json!({"id": "01", "status": "Pass"}),
+            "Pass needs exactly one detail field",
+        ),
+        (
+            json!({"id": "01", "status": "Pass", "evidence": ["One label"]}),
+            "\"evidence\" must be a string",
+        ),
+        (
+            json!({"id": "01", "status": "Pass", "evidence": "One label", "note": "Extra"}),
+            "unexpected key for Pass: \"note\"",
+        ),
+        (
+            json!({"id": "01", "status": "Fail", "evidence": "Two labels", "missing": "No hover view"}),
+            "Fail needs exactly one detail field",
+        ),
+        (
+            json!({"id": "01", "status": "Fail", "missing": "TBD"}),
+            "\"missing\" needs specific text",
+        ),
+        (
+            json!({"id": "01", "status": "Not applicable", "reason": "Not applicable"}),
+            "\"reason\" needs specific text",
+        ),
+    ];
+    for (invalid, message) in cases {
+        let mut rows = passing_rows();
+        rows[0] = invalid;
+        assert_rejected(&validate(&json!(rows)), message);
+    }
+}
+
+#[test]
+fn invalid_compact_entries_are_rejected() {
+    let cases = [
+        (json!({"01": "One label"}), "exactly one key"),
+        (json!({"01": {}}), "exactly one key"),
+        (json!({"01": {"Pass": "One label"}}), "exactly one key"),
+        (
+            json!({"01": {"pass": "One label", "defect": "Two labels"}}),
+            "exactly one key",
+        ),
+        (
+            json!({"01 02": {"pass": "One label"}}),
+            "only \"na\" may group IDs",
+        ),
+        (json!({"01  02": {"na": "No photos"}}), "use single spaces"),
+        (json!({" 01": {"na": "No photos"}}), "use single spaces"),
+        (
+            json!({"01 02": {"na": "No photos"}, "02": {"pass": "One label"}}),
+            "duplicate IDs: 02\n",
+        ),
+        (json!({"01": {"na": 1}}), "\"reason\" must be a string"),
+        (
+            json!({"01": {"defect": "failed"}}),
+            "\"evidence\" needs specific text",
+        ),
+    ];
+    for (document, message) in cases {
+        assert_rejected(&validate(&document), message);
+    }
+}
+
+#[test]
+fn invalid_documents_are_rejected() {
+    let cases: [(&[u8], &str); 6] = [
+        (b"", "invalid JSON"),
+        (b"[", "invalid JSON"),
+        (b"[NaN]", "invalid JSON"),
+        (b"[] []", "invalid JSON"),
+        (b"null", "top level must be"),
+        (b"[\"\xff\"]", "not valid UTF-8 (byte 2)"),
+    ];
+    for (input, message) in cases {
+        assert_rejected(&run(&mut Command::new(BINARY), input), message);
+    }
+}
+
+#[test]
+fn command_line_errors_are_reported() {
+    let cases: [(&[&str], &str); 5] = [
+        (&["--bad"], "unrecognized argument \"--bad\"\nusage:"),
+        (
+            &["one.json", "two.json"],
+            "unrecognized argument \"two.json\"\nusage:",
+        ),
+        (&["no such file.json"], "cannot open \"no such file.json\""),
+        (&["--", "--help"], "cannot open \"--help\""),
+        (&[env!("CARGO_MANIFEST_DIR")], "error: cannot "),
+    ];
+    for (args, message) in cases {
+        assert_rejected(&run(Command::new(BINARY).args(args), ""), message);
+    }
+}
+
+/// One cold build covers the launcher. Every later run reuses that build.
 #[cfg(unix)]
 #[test]
-fn launcher_preserves_the_command_line_interface() {
-    use std::fs;
-    use std::path::Path;
+fn launcher_builds_in_a_cache_and_preserves_the_command_line_interface() {
+    use std::path::{Path, PathBuf};
+    use std::{env, fs};
 
     let work = Path::new(env!("CARGO_TARGET_TMPDIR")).join("launcher files");
-    fs::create_dir_all(&work).expect("work directory is created");
-    fs::write(
-        work.join("my results.json"),
-        json!(passing_rows()).to_string(),
-    )
-    .expect("results are written");
-    let launcher = || {
-        let mut command = Command::new(concat!(env!("CARGO_MANIFEST_DIR"), "/validate_checklist"));
+    if work.exists() {
+        fs::remove_dir_all(&work).expect("previous files are removed");
+    }
+    let temp = work.join("temp");
+    let xdg = work.join("xdg");
+    // Install the skill inside an unrelated Cargo workspace, as a user's project may be.
+    let project = work.join("project");
+    let scripts = project.join(".claude/skills/web-design-craft/scripts");
+    for directory in [&temp, &xdg, &scripts] {
+        fs::create_dir_all(directory).expect("fixture directory is created");
+    }
+    fs::write(project.join("Cargo.toml"), "[workspace]\nmembers = []\n")
+        .expect("workspace manifest is written");
+    for file in [
+        "Cargo.toml",
+        "Cargo.lock",
+        "validate_checklist.rs",
+        "validate_checklist",
+    ] {
+        fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join(file),
+            scripts.join(file),
+        )
+        .expect("skill file is copied");
+    }
+    let input = json!(passing_rows()).to_string();
+    fs::write(project.join("my results.json"), &input).expect("results are written");
+
+    // Cases replace HOME, so tell Cargo where its real home is.
+    let cargo_home = env::var_os("CARGO_HOME").map_or_else(
+        || {
+            env::home_dir()
+                .expect("home directory is known")
+                .join(".cargo")
+        },
+        PathBuf::from,
+    );
+    let launcher = |home: &str, temp: &Path| {
+        let mut command = Command::new(scripts.join("validate_checklist"));
         command
-            .current_dir(&work)
-            .env("XDG_CACHE_HOME", work.join("cache"));
+            .current_dir(&project)
+            .env_remove("XDG_CACHE_HOME")
+            .env("CARGO_HOME", &cargo_home)
+            .env("HOME", home)
+            .env("TMPDIR", temp);
         command
     };
+    let entries = |directory: &Path| -> Vec<PathBuf> {
+        fs::read_dir(directory)
+            .expect("directory is readable")
+            .map(|entry| entry.expect("entry is readable").path())
+            .collect()
+    };
 
-    // The first run also builds, so it proves that the build leaves stdin alone.
-    let input = json!(passing_rows()).to_string();
-    assert_summary(&run(launcher().arg("-"), &input), 0, all_pass());
-    assert_summary(&run(launcher().arg("my results.json"), ""), 0, all_pass());
-    assert_rejected(&run(launcher().args(["a", "b c"]), ""), "argument \"b c\"");
-    assert!(work.join("cache/web-design-craft").is_dir());
+    // Without a usable cache or temp directory, stop with one clear error.
+    for home in ["", "relative home"] {
+        let output = run(&mut launcher(home, &work.join("deleted temp")), "");
+        assert_rejected(&output, "error: ");
+        assert_eq!(String::from_utf8_lossy(&output.stderr).lines().count(), 1);
+    }
+
+    // The first run builds, so it also proves that the build leaves stdin alone.
+    for home in ["", "relative home"] {
+        assert_summary(&run(&mut launcher(home, &temp), &input), 0, all_pass());
+        assert!(!project.join("relative home").exists());
+    }
+
+    // Move that build to where XDG_CACHE_HOME puts it. An empty temp proves it was used.
+    let caches = entries(&temp);
+    assert_eq!(caches.len(), 1, "one private cache: {caches:?}");
+    fs::rename(&caches[0], xdg.join("web-design-craft")).expect("cache is moved");
+    let cached = || {
+        let mut command = launcher("", &temp);
+        command.env("XDG_CACHE_HOME", &xdg);
+        command
+    };
+    assert_summary(&run(cached().arg("my results.json"), ""), 0, all_pass());
+    assert_rejected(&run(cached().args(["a", "b c"]), ""), "argument \"b c\"");
+    assert_eq!(run(cached().arg("-"), "{}").status.code(), Some(2));
+    assert!(entries(&temp).is_empty());
+    assert!(!scripts.join("target").exists());
 }
