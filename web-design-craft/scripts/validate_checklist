@@ -59,8 +59,11 @@ if [ ! -x "$binary" ]; then
     # Always build a native executable, even in a cross-compilation environment.
     (
         cd "$source_dir" || exit 2
-        case ${HOME:-} in /*) ;; *) export HOME="$cache" ;; esac
-        unset CARGO_BUILD_TARGET RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
+        # Let the toolchain find the user's home independently of the build cache.
+        case ${HOME:-} in /*) ;; *) unset HOME ;; esac
+        unset CARGO_BUILD_TARGET RUSTFLAGS CARGO_BUILD_RUSTFLAGS
+        # An explicit empty value also overrides target flags in parent projects.
+        export CARGO_ENCODED_RUSTFLAGS=''
         host=$(rustc -vV | sed -n 's/^host: //p')
         [ -n "$host" ] || exit 2
         # Cargo can replace a shared output before another launcher publishes it.
@@ -68,6 +71,7 @@ if [ ! -x "$binary" ]; then
         mkdir -p "$cache/$key" || exit 2
         build=$(mktemp -d "$cache/$key/build.XXXXXXXX") || exit 2
         trap 'rm -rf "$build"' EXIT
+        trap 'exit 2' HUP INT TERM
         cargo build --quiet --release --locked --target "$host" --target-dir "$build" || exit 2
         mv -f "$build/$host/release/validate_checklist" "$binary"
     ) </dev/null >&2 || die "cannot build the validator"

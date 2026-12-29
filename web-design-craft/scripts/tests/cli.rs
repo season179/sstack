@@ -299,6 +299,12 @@ fn launcher_builds_in_a_cache_and_preserves_the_command_line_interface() {
     }
     fs::write(project.join("Cargo.toml"), "[workspace]\nmembers = []\n")
         .expect("workspace manifest is written");
+    fs::create_dir(project.join(".cargo")).unwrap();
+    fs::write(
+        project.join(".cargo/config.toml"),
+        "[build]\nrustflags = ['--invalid-parent-flag']\n",
+    )
+    .expect("parent compiler settings are written");
     for file in [
         "Cargo.toml",
         "Cargo.lock",
@@ -314,21 +320,21 @@ fn launcher_builds_in_a_cache_and_preserves_the_command_line_interface() {
     let input = json!(passing_rows()).to_string();
     fs::write(project.join("my results.json"), &input).expect("results are written");
 
-    // Cases replace HOME, so tell Cargo where its real home is.
-    let cargo_home = env::var_os("CARGO_HOME").map_or_else(
-        || {
-            env::home_dir()
-                .expect("home directory is known")
-                .join(".cargo")
-        },
-        PathBuf::from,
-    );
+    // Only the cache location should change when these cases replace HOME.
+    let user_home = env::home_dir().expect("home directory is known");
+    let cargo_home = env::var_os("CARGO_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| user_home.join(".cargo"));
+    let rustup_home = env::var_os("RUSTUP_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| user_home.join(".rustup"));
     let launcher = |home: &str, temp: &Path| {
         let mut command = Command::new(scripts.join("validate_checklist"));
         command
             .current_dir(&project)
             .env_remove("XDG_CACHE_HOME")
             .env("CARGO_HOME", &cargo_home)
+            .env("RUSTUP_HOME", &rustup_home)
             .env("HOME", home)
             .env("TMPDIR", temp);
         command
