@@ -43,6 +43,7 @@ Then install individual plugins:
 | Plugin | Description |
 |--------|-------------|
 | **biome-lint-advisor** | Context-aware Biome linting analysis |
+| **[code-architecture](code-architecture/SKILL.md)** | Choose design patterns, organize modules and refactor shared rules while preserving each workflow’s exceptions |
 | **pino-logger** | Pino logger patterns for TypeScript/Bun |
 | **solution-architect-skill** | System design with Cloudflare/Hono stack |
 
