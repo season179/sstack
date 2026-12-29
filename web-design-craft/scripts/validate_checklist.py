@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that a 30-item web design checklist is complete, then total it."""
+"""Check that a web design checklist is complete, then total it."""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ import re
 import sys
 import unicodedata
 
-IDS = [f"{number:02d}" for number in range(1, 31)]
+IDS = [f"{number:02d}" for number in range(1, 32)]
 DETAIL_FIELDS = {
     "Pass": ("evidence",),
     "Fail": ("evidence", "missing"),
@@ -31,22 +31,22 @@ FILLER_WORDS = set(
 # Unicode classes these blank characters as letters, but they render as nothing.
 BLANK_LETTERS = dict.fromkeys(map(ord, "\u115f\u1160\u3164\uffa0"))
 
-HELP = """\
-Provide a UTF-8 JSON array with one object per check, "01" through "30".
+HELP = f"""\
+Provide a UTF-8 JSON array with one object per check, "{IDS[0]}" through "{IDS[-1]}".
 Each needs an id, a status and one specific observation or reason.
 
-Example rows (supply all 30)
-  {"id":"01","status":"Pass","evidence":"Both themes have neutral borders."}
-  {"id":"08","status":"Fail","evidence":"Checking a row opens its invoice."}
-  {"id":"21","status":"Not applicable","reason":"Invoices need no photos."}
-  {"id":"25","status":"Fail","missing":"Need a live view to check hover."}
+Example rows (supply all {len(IDS)})
+  {{"id":"01","status":"Pass","evidence":"Both themes have neutral borders."}}
+  {{"id":"08","status":"Fail","evidence":"Checking a row opens its invoice."}}
+  {{"id":"21","status":"Not applicable","reason":"Invoices need no photos."}}
+  {{"id":"25","status":"Fail","missing":"Need a live view to check hover."}}
 
-Compact example (supply all 30). Only "na" can group IDs with one shared
+Compact example (supply all {len(IDS)}). Only "na" can group IDs with one shared
 reason. Separate IDs with a single space.
-  {"03 13 21":{"na":"No dialog, live indicator or photos"},
-   "02":{"pass":"One action label"},
-   "08":{"defect":"Checkbox opens invoice"},
-   "25":{"missing":"No hover evidence"}}
+  {{"03 13 21":{{"na":"No dialog, live indicator or photos"}},
+   "02":{{"pass":"One action label"}},
+   "08":{{"defect":"Checkbox opens invoice"}},
+   "25":{{"missing":"No hover evidence"}}}}
 
 Run with a file or standard input
   python3 scripts/validate_checklist.py results.json
@@ -57,7 +57,7 @@ Missing evidence counts as Fail. The reviewer judges the evidence.
 
 Exit codes
   0  Pass
-  1  Fail or all 30 checks are Not applicable
+  1  Fail or all {len(IDS)} checks are Not applicable
   2  Invalid input, usage or I/O error. See stderr.
 """
 
@@ -170,7 +170,7 @@ def expand(document):
 
 def validate(rows):
     if not isinstance(rows, list):
-        raise InputError("top level must be a JSON array of 30 objects or a compact object")
+        raise InputError(f"top level must be a JSON array of {len(IDS)} objects or a compact object")
 
     errors = []
     seen = set()
@@ -183,7 +183,7 @@ def validate(rows):
         check_id = row.get("id")
         if not isinstance(check_id, str) or check_id not in IDS:
             problem = f"unknown id {show(check_id)}" if "id" in row else '"id" is required'
-            errors.append(f'{label}: {problem}. Use a string from "01" to "30"')
+            errors.append(f'{label}: {problem}. Use a string from "{IDS[0]}" to "{IDS[-1]}"')
         else:
             label += f" (id {check_id})"
             if check_id in seen:
