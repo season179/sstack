@@ -36,7 +36,7 @@ Then install individual plugins:
 | **design-system-extractor** | Extract design tokens from websites/screenshots |
 | **data-table-patterns** | TanStack Table patterns with shadcn/ui (grouping, pinning, filtering) |
 | **creating-mermaid-diagrams** | MermaidJS diagrams with proper layout |
-| **[web-design-craft](web-design-craft/SKILL.md)** | Build and review web interfaces with 31 mandatory design checks |
+| **[web-design-craft](web-design-craft/SKILL.md)** | Build and review web interfaces with 32 mandatory design checks (validator needs [Rust 1.88+ and Cargo](#web-design-craft-requirements)) |
 
 ### Developer Tools
 
@@ -52,6 +52,17 @@ Then install individual plugins:
 |--------|-------------|
 | **n8n-workflow-builder** | n8n workflow configuration guidance |
 | **xlsx** | Excel spreadsheet operations with formulas |
+
+## Web Design Craft Requirements
+
+The checklist validator, `web-design-craft/scripts/validate_checklist`, needs a POSIX shell, [Rust 1.88 or later and Cargo](https://www.rust-lang.org/tools/install). Check both versions before the first run.
+
+```sh
+rustc --version
+cargo --version
+```
+
+You can run the launcher directly. The first run builds the validator with locked dependencies in your user cache, so it takes longer and may need network access. Later runs reuse the build.
 
 ## Documentation
 

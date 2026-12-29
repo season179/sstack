@@ -7,7 +7,7 @@ description: Use this skill first, before searching files, when asked to build, 
 
 ## Start with the task
 
-Run **all 31 checks on every use**, even for one label. If the user specifies an exact response, keep checks and progress internal.
+Run **all 32 checks on every use**, even for one label. If the user specifies an exact response, keep checks and progress internal.
 
 - Check that people can complete the intended action on the right items. Preserve scope qualifiers. For implementation, inspect existing screens, tokens and components. Preserve the project’s identity. Cover every affected state.
 - Keep reviews and advice read-only. Use the supplied material directly for self-contained questions. Review the reported behavior. A proposed fix cannot prove the existing UI passes. For advice, assess the recommendation itself.
@@ -24,7 +24,7 @@ Assess each ID individually, in order. Apply the first matching rule.
 3. Evidence needed to judge an in-scope check is unavailable → `missing` (Fail). Name what is missing.
 4. Verified across relevant states → `pass`. Cite the observation.
 
-Use one JSON object for the task. List every ID from `01` through `31` explicitly once. Leave this checklist blank. Use short phrases. No ranges or defaults.
+Use one JSON object for the task. List every ID from `01` through `32` explicitly once. Leave this checklist blank. Use short phrases. No ranges or defaults.
 
 Example excerpt
 
@@ -39,8 +39,8 @@ Example excerpt
 
 ## Mandatory checklist
 
-- [ ] **01. Borders, surface and depth.** Do not use colored left borders. Avoid decorative stripes along the top or sides, nested boxes and neon outlines. Group with spacing first. For depth, use nearby surface tones, a subtle same-hue hairline where needed and a short downward shadow for raised elements.
-- [ ] **02. Extra text.** Cut headings, captions, hints, leftover greetings, redundant labels and distracting metrics that repeat visible information or do not help the next decision. Give each field one label and keep essential formats, consequences and errors beside it. Keep useful context and actions.
+- [ ] **01. Borders, surface and depth.** Do not use colored left borders. Avoid decorative stripes along the top or sides, nested boxes and neon outlines. Group with spacing first. Keep related fields close and leave more space between groups. For depth, use nearby surface tones, a subtle same-hue hairline where needed and a short downward shadow for raised elements.
+- [ ] **02. Extra text.** Lead with the task’s content or count, like “5 repairs today”, instead of a greeting. Cut headings, captions, hints, redundant labels and distracting metrics that repeat visible information or do not help the next decision. Give each field one label and remove hints that repeat it. Keep critical constraints, essential formats, consequences and errors beside the field. Keep useful context and actions.
 - [ ] **03. Dialogs.** Never nest modals. Keep secondary steps such as finding and adding guests inside the current dialog. Restore focus and preserve scroll position when a dialog or menu closes.
 - [ ] **04. Plain language.** Use customer words for labels, status and actions, like “Send home” for a vacuum. Name the thing people want, like “Backups” instead of “Sleep well tonight” in a file manager. Cut empty promises like “seamlessly” and “supercharge”, turning “Unlock effortless shift swaps” into “Swap shifts”. Use the same term throughout.
 - [ ] **05. Success feedback.** Skip success toasts when the control already shows the change, like an obvious switch with an accessible state. Show feedback when the user needs undo or when an outcome is delayed, offscreen or not obvious.
@@ -50,35 +50,57 @@ Example excerpt
 - [ ] **09. Real examples.** For new workflows, redesigns or unfamiliar interactions, study real apps doing the same task. Compare steps, decisions and outcomes. Mark routine fixes Not applicable.
 - [ ] **10. Loading and empty states.** When a placeholder helps, use one skeleton matching the final layout. Go straight to the result. Show an empty state only after a successful empty response. Offer permitted actions such as “Add contact” for an empty address book or “Clear filters” for no matches.
 - [ ] **11. Glows, gradients and grids.** Keep everyday cards, buttons and text free of decorative glows and gradients, and omit decorative grid backgrounds. Preserve functional grids such as charts, calendars and canvases. Use effects only where they clarify depth, guide attention or express the brand.
-- [ ] **12. Icons.** Use one consistent set of icons with clear meanings. Never use emoji as icons or use the sparkles icon. A label like “Summarize” can stand on its own. Omit decorative trailing arrows on buttons, while keeping meaningful navigation chevrons and external link cues.
+- [ ] **12. Icons.** Choose one icon set that fits the product. Give each icon a consistent meaning. Never use emoji as icons or use the sparkles icon. A label like “Summarize” can stand on its own. Omit decorative arrows on buttons, while keeping functional chevrons and external link cues. Use familiar logos for integrations. Hide the visible name only if the logo is unmistakable. Always provide an accessible name.
 - [ ] **13. Live indicators.** Show a live dot only during confirmed activity. Remove it when activity ends. Distinguish stale, failed and completed states.
 - [ ] **14. Headings.** Skip eyebrow labels above headings and oversized bold labels that compete with the content.
 - [ ] **15. Scrollbars.** Match scrollbars to each theme and test with always-visible scrollbars enabled. Reserve room so they neither cover values nor shift the layout. Keep the thumb visible and easy to grab.
 - [ ] **16. Button labels.** Name the action. Replace “Submit” with “Send invitation”. Preserve which items are affected and what people get, including file format. “Print selected tickets” makes the scope clear.
-- [ ] **17. Type sizes.** Use fewer font sizes on each screen. Establish reading order with alignment, spacing, weight and tone before adding another size. Give display type room on landing pages. Keep working screens compact and readable.
-- [ ] **18. Punctuation.** Use simple sentences and familiar punctuation in headings, labels and body copy. Avoid decorative symbols. Keep characters the language or data requires.
+- [ ] **17. Typography.** Choose type and icons together so their weight, size and style match. Question default fonts and icon sets. Use fewer font sizes on each screen. Establish reading order with alignment, spacing, weight and tone before adding another size. Give display type room on landing pages. Keep working screens compact and readable.
+- [ ] **18. Punctuation.** Use simple sentences and familiar punctuation in titles, headings, labels and body copy. Avoid decorative symbols. Separate details such as a property’s beds, baths and area with spacing and alignment instead of decorative bullets or bars. Keep characters the language or data requires.
 - [ ] **19. Numbers.** Never invent numbers. Keep verified figures that help people decide or compare. If a claim lacks evidence, show the product in action.
 - [ ] **20. Shared components.** Reuse the same component for the same behavior across screens, such as one switch pattern for settings that take effect immediately. Place controls beside what they change. Compare related screens side by side so type, row spacing, time formatting, action placement and labels match.
 - [ ] **21. Photos.** When people need to see what they are choosing, show real photos of the subject. Make missing photos clear. Never pass off drawings as listing photos.
 - [ ] **22. Motion.** Keep content readable right away instead of hiding sections behind blanket scroll fade-ins. Keep purposeful motion that clarifies change or guides attention. Honor `prefers-reduced-motion` and keep content usable if animation fails.
 - [ ] **23. Dates and numbers.** Format comparable dates, numbers and currency for the user’s locale with consistent separators and decimal places. Right-align or decimal-align comparable numbers and totals with tabular digits where useful. Preserve required precision.
-- [ ] **24. Color.** Use color to convey meaning. Keep ordinary data quiet and emphasize exceptions such as “Water today”. Pair color with a label, icon or shape. Preserve WCAG AA contrast, visible controls and keyboard focus in every theme.
+- [ ] **24. Color.** Build the palette from the brand and avoid default beige. Use color to convey meaning. Keep ordinary data quiet and emphasize exceptions such as “Water today”. Pair color with a label, icon or shape. Preserve WCAG AA contrast, visible controls and keyboard focus in every theme.
 - [ ] **25. Row feedback.** Highlight the whole interactive row on hover and keyboard focus. Keep selection distinct from both with a persistent marker or check.
-- [ ] **26. Primary action.** Give the main action or focal area the strongest accent. Use one primary button per decision and keep alternatives quieter.
+- [ ] **26. Focal point and primary action.** Give each screen one clear focal point. Give the main action or focal area the strongest accent, such as the moon photo for an observatory event. Use one primary button per decision and keep alternatives quieter.
 - [ ] **27. Numbering.** Number only ordered steps. Skip decorative numbers on benefits, features or cards. Keep meaningful ranks, counts and identifiers.
 - [ ] **28. Nested corners.** When a rounded element sits close to and evenly inset inside a rounded container, align their corners around one center with a smaller inner radius, such as 8 px inside a 16 px card with 8 px padding.
-- [ ] **29. Page width.** Use the same responsive content width and gutters across related pages and tabs. Use available space before truncating values.
+- [ ] **29. Page width.** Use the same responsive content width and gutters across related pages and tabs. Use available space before truncating values. When controls squeeze labels or help text, move the controls below the text or use a compact dropdown.
 - [ ] **30. Alignment.** Align headings, labels, field edges and buttons to a common grid. Check both edges with long values.
 - [ ] **31. Errors.** Show errors near the affected field or control. Name what failed, give a known safe cause without guessing and offer a useful permitted next action. For an expired card, offer “Change card” instead of a generic retry. Offer retry only when permitted and useful.
+- [ ] **32. Shareable filters.** Keep applied filters in the URL when their values are safe to share. Exclude sensitive values. Verify that the controls and results match after refresh, back and forward navigation, and opening the copied URL.
 
 ## Verify and finish
 
 1. For implementation, exercise the affected task in the real interface. Check the first screen on a laptop and phone. Can someone find the main content and next action? Try long values, related screens side by side, relevant states, themes and input methods.
 2. Provide visible keyboard focus. Make actions understandable without hover. Give keyboard and touch users access to anything hover reveals. Keep text legible and selection visible.
-3. Honor `prefers-reduced-motion` in CSS and script. Remove travel, stagger, parallax and idle loops. Skip pointer tracking on touch and with reduced motion. Keep state changes clear and content usable if animation fails.
-4. For implemented motion changes and live motion studies, record and **watch video** of the interaction, including fast scrolling and scrolling back where content reveals on scroll. Watch supplied recordings directly. A screenshot cannot establish timing.
-5. Before finishing, take a second pass and ask what can go without making the next decision harder.
-6. For implementation, fix confirmed defects in scope and repeat the affected checks. Collect missing evidence where possible. Update each result only after rechecking. For reviews, prioritize findings by impact and recommend concrete fixes.
-7. Pipe the final JSON to `python3 scripts/validate_checklist.py -` (Python 3.9+, relative to this skill). For saved results replace `-` with the path. Run the validator directly.
-8. Use the returned counts and verdict. Exit 0 means Pass. Exit 1 means Fail or all checks inapplicable. On exit 2, correct the input and retry. Revalidate changed results. If blocked, disclose the gap where permitted. Never claim a pass without validation.
-9. For exact or answer-only requests, validate silently and return only the requested output. Otherwise lead with the answer, give the three counts briefly and distinguish defects from missing evidence. Group related findings. Flag unrelated defects without expanding scope. Show the full checklist only on request.
+3. For implemented motion changes, live motion studies and supplied recordings, follow [the motion guide](references/motion.md) to test movement and **watch video**.
+4. Before finishing, take a second pass and ask what can go without making the next decision harder.
+5. For implementation, fix confirmed defects in scope and repeat the affected checks. Collect missing evidence where possible. Update each result only after rechecking. For reviews, prioritize findings by impact and recommend concrete fixes.
+6. Validate the final JSON with `scripts/validate_checklist -`, as described below. Revalidate changed results. If blocked, disclose the gap where permitted. Never claim a pass without validation.
+7. For exact or answer-only requests, validate silently and return only the requested output. Otherwise lead with the answer, give the three counts briefly and distinguish defects from missing evidence. Group related findings. Flag unrelated defects without expanding scope. Show the full checklist only on request.
+
+### Run the validator
+
+The validator needs a POSIX shell, Rust 1.88+ and Cargo. The first run builds it with locked dependencies in the user cache.
+
+Resolve `scripts/validate_checklist` from the directory containing this `SKILL.md`, never from the project directory. Run that absolute path directly and send the full JSON through stdin. Replace the sample results below with your own observations.
+
+```sh
+"/absolute/path/to/web-design-craft/scripts/validate_checklist" - <<'JSON'
+{"01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31":{"na":"Isolated filter restoration test"},"32":{"pass":"Copied URL restored the price range and matching listings"}}
+JSON
+```
+
+- In Antigravity, use this quoted heredoc with no other commands in the call.
+- If a read-only shell blocks the temporary file a heredoc needs, use `printf '%s\n' '<json>' | "/absolute/path/to/web-design-craft/scripts/validate_checklist" -`. Write any apostrophe in the JSON as `\u0027`.
+- Where file access is allowed, a saved file’s path can replace `-`.
+
+A verdict requires the JSON summary. Use its counts and `overall` value.
+
+- **Exit 0 with a summary.** Pass.
+- **Exit 1 with a summary.** Fail, or every check is Not applicable. `overall` says which.
+- **Exit 2.** Read the diagnostic, correct the checklist, command or file access it names, then retry.
+- **Any other exit without a summary, including exit 1.** The tool failed, for example during the build. Fix the reported cause and retry. Never treat a tool failure as a verdict.

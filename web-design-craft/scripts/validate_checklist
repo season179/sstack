@@ -1,0 +1,45 @@
+#!/bin/sh
+# Build the Rust validator once per source version, then run it.
+# Builds go to the user cache, so the skill directory can be read-only.
+set -u
+
+# Match the validator's exit code for errors, so 1 always means a checklist result.
+die() {
+    printf 'error: %s\n' "$1" >&2
+    exit 2
+}
+
+source_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P) ||
+    die "cannot find the validator source"
+key=$({
+    uname -sm
+    cat "$source_dir/Cargo.toml" "$source_dir/Cargo.lock" "$source_dir/validate_checklist.rs"
+} | cksum | tr -cs '0-9\n' '-')
+
+case ${XDG_CACHE_HOME:-} in
+    /*) cache=$XDG_CACHE_HOME/web-design-craft ;;
+    *) cache=${HOME:-}/.cache/web-design-craft ;;
+esac
+if [ ! -x "$cache/$key/release/validate_checklist" ] &&
+    ! { mkdir -p "$cache/$key" 2>/dev/null && [ -w "$cache/$key" ]; }; then
+    # The temp directory may be shared, so only trust a private directory we own.
+    cache=$(CDPATH='' cd -- "${TMPDIR:-/tmp}" && pwd -P)/web-design-craft-$(id -u)
+    mkdir -m 700 "$cache" 2>/dev/null
+    # shellcheck disable=SC3067 # dash, bash, ksh, zsh and BusyBox all support -O.
+    { [ ! -L "$cache" ] && [ -d "$cache" ] && [ -O "$cache" ] && chmod 700 "$cache"; } ||
+        die "no writable cache directory. Set XDG_CACHE_HOME to an absolute path"
+fi
+
+binary=$cache/$key/release/validate_checklist
+if [ ! -x "$binary" ]; then
+    PATH=$PATH:${CARGO_HOME:-${HOME:-}/.cargo}/bin
+    command -v cargo >/dev/null 2>&1 ||
+        die "Rust 1.88 or later is required. Install it from https://rustup.rs"
+    # Build from the source directory so the caller's Cargo settings do not apply.
+    # Keep stdin and stdout for the validator.
+    (
+        cd "$source_dir" && unset CARGO_BUILD_TARGET &&
+            cargo build --quiet --release --locked --target-dir "$cache/$key"
+    ) </dev/null >&2 || die "cannot build the validator"
+fi
+exec "$binary" "$@"
