@@ -1,0 +1,26 @@
+[package]
+name = "validate_checklist"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Check that a web design checklist is complete, then total it."
+publish = false
+
+# Keep project-local skill installs independent of an enclosing Rust workspace.
+[workspace]
+
+[[bin]]
+name = "validate_checklist"
+path = "validate_checklist.rs"
+
+[dependencies]
+# Only general categories (\p{..}) are used, so skip the other Unicode tables.
+regex = { version = "1.13", default-features = false, features = ["std", "unicode-gencat"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+unicode-casefold = "0.2"
+unicode-normalization = "0.1"
+
+[profile.release]
+lto = true
+strip = true

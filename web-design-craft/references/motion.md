@@ -2,7 +2,7 @@
 
 Identify the cue people need, such as where a menu opened or which value changed. Try the interface without effects. Keep only what clarifies depth, directs attention or expresses the brand.
 
-When studying a reference, watch the supplied footage or record and watch the live interaction. A still can show alignment and color. It cannot establish motion, duration or easing. Separate observations from estimates and inspect styles or code for exact timing. Adapt the principle to the project’s visual identity.
+When studying a reference, separate observations from estimates and inspect styles or code for exact timing. Adapt the principle to the project’s visual identity.
 
 ## Match movement to the task
 
@@ -23,14 +23,16 @@ Skip pointer tracking on touch and with reduced motion. Keep actions clear witho
 
 - Acknowledge input immediately. Try 150–300 ms for ordinary state changes. Ease entrances to a stop. Keep longer sequences for moments people choose to watch. Reverse or redirect interrupted motion from its current position.
 - Move an indicator or fade a layer. Reserve space, keep text legible and pause decorative work offscreen. Make ongoing automatic motion pausable when needed.
-- If a stagger explains a group, include every visible item. For example, use `animation-delay: min(calc(var(--index, 0) * 30ms), 150ms)` with a zero-based index. Later items join the last beat. Keep content available if animation fails. Avoid replaying entrances on every filter, refresh or scroll.
-- With reduced motion, remove travel, stagger, parallax and idle loops. Keep state changes immediate and understandable.
+- If a stagger explains a group, include every visible item. For example, use `animation-delay: min(calc(var(--index, 0) * 30ms), 150ms)` with a zero-based index. Later items join the last beat. Avoid replaying entrances on every filter, refresh or scroll.
+- Honor `prefers-reduced-motion` in CSS and script. With reduced motion, remove travel, stagger, parallax and idle loops. Keep state changes immediate and understandable.
 
 ## Record and watch the relevant states
 
+For implemented motion changes and live motion studies, record and **watch video** of the interaction. Watch supplied recordings directly. A still image cannot establish motion, duration or easing. Cover each state below that applies.
+
 - **Entrances.** Start recording on a blank page before navigation. Capture the first frame, the settled state and a few seconds of idle behavior. For staggered lists, include a tall viewport (around 1400 px high or more) to catch later rows appearing out of sequence.
-- **Scrolling.** Record scrolling briskly down, jumping to a mid-page anchor and scrolling back up. Confirm that content is already visible instead of flashing blank, fading in late or replaying, and recheck with `prefers-reduced-motion`.
-- **Interactions.** Exercise the real action, then reverse or interrupt it. Watch for jumps, lag, lost focus, replay and distracting movement. Test reduced motion, keyboard and touch where relevant.
+- **Scrolling.** Record fast scrolling down, a jump to a mid-page anchor and scrolling back up, especially for content that appears on scroll. Confirm that content is already visible instead of flashing blank, fading in late or replaying, and recheck with `prefers-reduced-motion`.
+- **Interactions.** Exercise the real action, then reverse or interrupt it. Watch for jumps, lag, lost focus, replay and distracting movement. Test reduced motion, keyboard and touch where relevant. Confirm that content stays usable if animation fails.
 - **Lighting.** In each theme, record a slow pass across edges and gaps, a fast reversal and an exit. Watch for seams, lingering highlights or lost contrast. Confirm that hover, focus and selection stay distinct.
 
 For implemented changes, fix issues in scope, then record and watch the affected interaction again. Report any behavior you could not verify.
