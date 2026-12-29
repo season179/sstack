@@ -6,6 +6,9 @@ rust-version = "1.88"
 description = "Check that a web design checklist is complete, then total it."
 publish = false
 
+# Keep project-local skill installs independent of an enclosing Rust workspace.
+[workspace]
+
 [[bin]]
 name = "validate_checklist"
 path = "validate_checklist.rs"

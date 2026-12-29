@@ -84,7 +84,7 @@ Example excerpt
 
 ### Run the validator
 
-The validator needs a POSIX shell, Rust 1.88+ and Cargo. The first run builds it with locked dependencies in the user cache.
+The validator needs a POSIX shell, Rust 1.88+ and Cargo. The first run builds it in the user cache and may need network access to fetch locked dependencies.
 
 Resolve `scripts/validate_checklist` from the directory containing this `SKILL.md`, never from the project directory. Run that absolute path directly and send the full JSON through stdin. Replace the sample results below with your own observations.
 

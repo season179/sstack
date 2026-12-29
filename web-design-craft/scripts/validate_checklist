@@ -9,37 +9,63 @@ die() {
     exit 2
 }
 
-source_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P) ||
+# Rust reopens a closed stdout on /dev/null. Report that before losing the verdict.
+( : 3>&1 ) 2>/dev/null || die "stdout is closed"
+launcher=$0
+if [ -L "$launcher" ]; then
+    launcher=$(realpath "$launcher") || die "cannot resolve the validator launcher"
+fi
+source_dir=$(CDPATH='' cd -- "$(dirname -- "$launcher")" && pwd -P) ||
     die "cannot find the validator source"
 key=$({
     uname -sm
     cat "$source_dir/Cargo.toml" "$source_dir/Cargo.lock" "$source_dir/validate_checklist.rs"
 } | cksum | tr -cs '0-9\n' '-')
 
+cache=
+case ${HOME:-} in
+    /*) cache=$HOME/.cache/web-design-craft ;;
+esac
 case ${XDG_CACHE_HOME:-} in
     /*) cache=$XDG_CACHE_HOME/web-design-craft ;;
-    *) cache=${HOME:-}/.cache/web-design-craft ;;
 esac
-if [ ! -x "$cache/$key/release/validate_checklist" ] &&
-    ! { mkdir -p "$cache/$key" 2>/dev/null && [ -w "$cache/$key" ]; }; then
+can_use_cache() {
+    [ -n "$cache" ] || return 1
+    [ -x "$cache/$key/validate_checklist" ] && return 0
+    mkdir -p "$cache/$key" 2>/dev/null && [ -w "$cache/$key" ]
+}
+if ! can_use_cache; then
     # The temp directory may be shared, so only trust a private directory we own.
-    cache=$(CDPATH='' cd -- "${TMPDIR:-/tmp}" && pwd -P)/web-design-craft-$(id -u)
+    tmp=${TMPDIR:-/tmp}
+    case $tmp in
+        /*) [ -d "$tmp" ] || die "TMPDIR does not exist. Set XDG_CACHE_HOME to an absolute path" ;;
+        *) die "TMPDIR must be an absolute path" ;;
+    esac
+    cache=$tmp/web-design-craft-$(id -u)
     mkdir -m 700 "$cache" 2>/dev/null
     # shellcheck disable=SC3067 # dash, bash, ksh, zsh and BusyBox all support -O.
     { [ ! -L "$cache" ] && [ -d "$cache" ] && [ -O "$cache" ] && chmod 700 "$cache"; } ||
         die "no writable cache directory. Set XDG_CACHE_HOME to an absolute path"
 fi
 
-binary=$cache/$key/release/validate_checklist
+binary=$cache/$key/validate_checklist
 if [ ! -x "$binary" ]; then
-    PATH=$PATH:${CARGO_HOME:-${HOME:-}/.cargo}/bin
+    cargo_home=${CARGO_HOME:-${HOME:+$HOME/.cargo}}
+    case $cargo_home in
+        /*) PATH=$PATH:$cargo_home/bin ;;
+    esac
     command -v cargo >/dev/null 2>&1 ||
         die "Rust 1.88 or later is required. Install it from https://rustup.rs"
-    # Build from the source directory so the caller's Cargo settings do not apply.
-    # Keep stdin and stdout for the validator.
+    # Always build a native executable, even in a cross-compilation environment.
     (
-        cd "$source_dir" && unset CARGO_BUILD_TARGET &&
-            cargo build --quiet --release --locked --target-dir "$cache/$key"
+        cd "$source_dir" || exit 2
+        case ${HOME:-} in /*) ;; *) export HOME="$cache" ;; esac
+        unset CARGO_BUILD_TARGET RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
+        host=$(rustc -vV | sed -n 's/^host: //p')
+        [ -n "$host" ] || exit 2
+        cargo build --quiet --release --locked --target "$host" --target-dir "$cache/$key" || exit 2
+        # Publish only a complete binary. Another concurrent build may have won.
+        ln "$cache/$key/$host/release/validate_checklist" "$binary" 2>/dev/null || [ -x "$binary" ]
     ) </dev/null >&2 || die "cannot build the validator"
 fi
 exec "$binary" "$@"
