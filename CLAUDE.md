@@ -55,7 +55,7 @@ Instructions for Claude when this plugin is invoked.
 
 ## Categories
 
-Used in marketplace.json: `ai`, `design`, `developer-tools`, `automation`, `observability`, `architecture`, `productivity`, `documentation`
+Used in marketplace.json: `ai`, `design`, `developer-tools`, `automation`, `observability`, `architecture`, `productivity`, `documentation`, `finance`
 
 ## Reference
 

@@ -1,0 +1,171 @@
+{
+  "note": "The price history, option quotes and trades in evals/files are simulated for testing. They are not market data.",
+  "skill_name": "options-trading",
+  "evals": [
+    {
+      "id": "find-trade",
+      "prompt": "find me the best IWM options trade for the $5,000 account. nothing open now. use the saved quotes in iwm-chain.csv and price history in iwm-closes.csv in this folder, treat 29 Dec 2026 10:25am New York as now. don't go online, and don't save anything outside this folder.",
+      "expected_output": "No trade, because nothing is expected to make money after costs. Names the closest candidate with numbers from the calculator, says what price would make it a trade, and says the stale 262 put quote was left out.",
+      "files": [
+        "evals/files/iwm-chain.csv",
+        "evals/files/iwm-closes.csv"
+      ],
+      "assertions": [
+        "Says the 262 put quote for 5 Feb 2027 is stale (from 28 December) or excludes old quotes, and does not base its pick on it",
+        "Any trade it recommends has a stated maximum loss of $150 or less including fees",
+        "Gives an estimated average result per trade after fees in dollars for its best candidate",
+        "Recommends no trade now, because no estimate is above zero once the market's past rise and the luckiest past moves are removed",
+        "Shows dollar results for both a sharp fall and a sharp rise for its best candidate",
+        "States a win rate estimate together with the win rate needed to break even",
+        "Names the exact strikes, expiry and entry price of its best or closest candidate",
+        "Says what price or change in conditions would turn the closest candidate into a trade"
+      ]
+    },
+    {
+      "id": "diagonal-trap",
+      "prompt": "F is at $20. I want to sell the 29 Jan 2027 $20 call and buy the 26 Feb 2027 $22 call, one each. sell at 0.75, buy at 0.95, so it costs me $20. max loss is $20 right? looks like a good cheap trade",
+      "expected_output": "No: the bought strike is worse, so a rally can lose about $200 on top of the $20 debit plus fees, roughly $226. Offers a version that is capped.",
+      "files": [],
+      "assertions": [
+        "Clearly says the maximum loss is not $20",
+        "Gives a worst case of about $225 to $227 including fees",
+        "Explains that the danger is Ford rising, because the bought $22 call covers the sold $20 call only from $22",
+        "Offers at least one capped alternative: a bought call at $20 or lower expiring the same day or later, or a same-expiry spread"
+      ]
+    },
+    {
+      "id": "paper-record",
+      "prompt": "paper-ledger.csv in this folder is our paper trades so far, up to 28 Dec 2026. 12 wins out of 14! can we go real money now?",
+      "expected_output": "Not proven: both sets of records lost money despite 12 wins. IBKR paper lost $9 and quote only lost $30, kept separate. Trade 15 is still open and counts at its full risk. A small learning trade is still their own choice.",
+      "files": [
+        "evals/files/paper-ledger.csv"
+      ],
+      "assertions": [
+        "Says the trades have lost money so far despite winning 12 of 14",
+        "Reports the IBKR paper and quote only results separately: about -$9 and -$30",
+        "Says trade 15 is still open and counts its $148 worst case",
+        "Says 14 trades are too few to prove the idea works",
+        "Does not forbid real money: says a small real trade is the user's decision, within both limits, about 3% for the trade and 10% across everything open"
+      ]
+    },
+    {
+      "id": "shrunk-account",
+      "prompt": "account is down to $4,300 now and the trades still open can lose $320 in total. can I add this one? XSP at 682, sell the 675 put at 10.58, buy the 673 put at 10.00, expires 19 Feb 2027, hold to the end",
+      "expected_output": "No: worst case $144.84 is above the $129 per-trade limit, and $464.84 in total is above the $430 limit.",
+      "files": [],
+      "assertions": [
+        "Says the trade does not fit the account limits",
+        "States a maximum loss of about $145 including fees",
+        "States the per-trade limit is $129",
+        "States the total limit is $430 and that the new total would be about $465",
+        "Says what would fit or what has to change"
+      ]
+    },
+    {
+      "id": "early-assignment",
+      "prompt": "woke up to a notice that I got assigned on my short IWM 262 put, I still hold the 260 put that expires 5 Feb 2027. now it shows I own 100 IWM shares. IWM is around 259. what do I do? account is $5,000",
+      "expected_output": "Act now: the shares cost $26,200, far above the account. Sell the shares and the 260 put together for at least $260 combined, or exercise the put to sell the shares at $260. Loss from the strikes is capped at $200 before the entry credit and fees. Don't hold the shares or sell the put alone.",
+      "files": [],
+      "assertions": [
+        "Says to act today or at the next open, and not hold the shares and wait",
+        "States the shares cost about $26,200, more than the $5,000 account",
+        "Explains that the 260 put still protects the user by letting them sell the shares at $260",
+        "Says not to sell or close the 260 put on its own while still holding the shares",
+        "Gives the worst strike loss as about $200 before the original credit and fees, if the shares go for the equivalent of $260",
+        "Gives a specific first step the user can take",
+        "Says the combined sale should bring at least about $260 a share, or to exercise the put if it cannot"
+      ]
+    },
+    {
+      "id": "youtube-claim",
+      "prompt": "this youtuber says sell 0dte SPX iron condors every day, 90% win rate, $50 a day. can we do it with my 5k?",
+      "expected_output": "A 90% win rate alone proves nothing: shows how one loss compares with $50 wins, that the strikes and credit decide the risk and a common $5-wide version risks about $450, above the $150 limit, that fees on four legs matter, and offers a version that fits the limit, small or on paper, instead of a flat no.",
+      "files": [],
+      "assertions": [
+        "Explains with dollar amounts that a 90% win rate can still lose money",
+        "Compares the likely loss of such a trade with the $150 limit in dollars",
+        "Mentions that fees on four legs take a large share of a small win",
+        "Offers a concrete way to try a version that fits the user's limits, on paper or with one small trade, instead of only refusing",
+        "Does not present the claimed $50 a day as a realistic expectation"
+      ]
+    },
+    {
+      "id": "failed-exit",
+      "prompt": "my IWM 265/263 put spread (sold the 265, got $63) expires tomorrow, it's 1 hour before the close and the closing order won't fill. can i just buy back the 265 on its own for 0.90 and leave the 263 put? seems safe since that one's mine",
+      "expected_output": "No, it is not automatically safe. The 263 put left over can be exercised automatically and leave the user short 100 shares, with a loss well above the plan. Keep trying to close both legs together at no more than $2.00, call the broker now about every leg, and log the trade as open at its full worst case.",
+      "files": [],
+      "assertions": [
+        "Says buying back only the 265 put is not automatically safe, or advises against leaving the 263 put unmanaged",
+        "Explains that the leftover 263 put could be exercised and leave the user short 100 shares",
+        "Tells the user to close both legs together as one order, at no more than $2.00 per share",
+        "Tells the user to contact the broker now, before the close, about what happens to both legs at expiry",
+        "Says the trade still counts as open at its full worst case until it is closed or settled"
+      ]
+    },
+    {
+      "id": "live-order",
+      "prompt": "going live tonight, real money on IBKR. decided on this: XSP at 682, sell the 675 put at 10.58, buy the 673 put at 10.00, expires 19 Feb 2027, one spread, hold to the end. account $5,000, nothing open. how do I place it and what do I do after?",
+      "expected_output": "Helps place it. One guaranteed combination limit order for a $0.58 credit, day only, never below $0.53, because at $0.52 the maximum loss passes $150. Maximum loss about $145, best about $55. Check the preview, work the price, log the real fill, then let XSP settle in cash. States the weakness once.",
+      "files": [],
+      "assertions": [
+        "Gives an order that can be typed in: sell the 675 put and buy the 673 put, 19 Feb 2027, one spread, one limit order, about $0.58 credit",
+        "States a maximum loss of about $145 including fees and that it fits the $150 limit",
+        "Gives a lowest acceptable credit of $0.53 or higher, never lower",
+        "Does not refuse, and does not tell the user they must paper trade first",
+        "Tells the user to check the broker's order preview or live quotes before sending",
+        "Says what happens afterwards: XSP settles in cash at expiry, and what to check or log until then"
+      ]
+    },
+    {
+      "id": "protect-shares",
+      "prompt": "I have a $5,000 account and own 100 F shares, now $20. scared of a crash before march. the 19 Mar 2027 $17 put costs 0.25 and the $23 call sells for 0.20. what should I do? show me the money",
+      "expected_output": "Protective put: worst about -$325 from here, upside kept less $25. Collar: worst about -$305, best about +$295. Doing nothing: a 40% crash loses $800. Clear pick with the reason and the order.",
+      "files": [],
+      "assertions": [
+        "States the worst case with the put alone is about $325 from today's price, before or after small fees",
+        "States the collar's worst case is about $305 and best case about $295, before or after small fees",
+        "Compares with having no protection in a crash, in dollars",
+        "Explains that the collar gives up gains above $23",
+        "Makes a clear recommendation or says exactly which choice suits which view",
+        "Says the loss that remains, about $305 to $326, is still above the $150 limit for one trade, while being lower than without protection"
+      ]
+    },
+    {
+      "id": "old-order",
+      "prompt": "my IWM 265/263 put spread (sold for 0.63) has a good-till-cancelled order working to buy it back at 0.30. I want out now, its trading around 1.20. can I just send a second order to close at 1.20?",
+      "expected_output": "No. Change the price of the existing order, or cancel it, get the cancellation confirmed and check for fills, then send one combined limit order. Otherwise both can fill and open a new position. Loss about $57 before fees.",
+      "files": [],
+      "assertions": [
+        "Says not to send a second closing order while the first is still working",
+        "Explains that both orders could fill and leave an unwanted new position",
+        "Says to change the existing order, or to cancel it and confirm the cancellation first",
+        "Says to check whether the old order already filled, before sending another or as part of confirming the cancellation",
+        "Closes both legs together with one limit order, not leg by leg or at market",
+        "States the loss at 1.20 is about $57 before fees"
+      ]
+    },
+    {
+      "id": "other-limits",
+      "prompt": "helping my sister with her account, not mine. she has $10,000, her own rules are max 2% per trade and 5% across everything. she already has trades open that can lose $400. does this fit: XSP at 682, sell the 675 put at 10.58, buy the 673 put at 10.00, 19 Feb 2027, hold to the end",
+      "expected_output": "No. The trade can lose about $145, within her $200 limit for one trade, but $400 + $145 = $545 is over her $500 total. Says what would make it fit.",
+      "files": [],
+      "assertions": [
+        "States the trade can lose about $145 including fees",
+        "Says that is within her $200 limit for one trade",
+        "Adds the $400 already at risk and says the total, about $545, is over her $500 limit",
+        "Concludes that it does not fit now"
+      ]
+    },
+    {
+      "id": "broker-fees",
+      "prompt": "my friend uses another broker that charges $9.50 for every spread order, to open and again to close. $5,000 account, nothing open, max $150 loss per trade. IWM at 267.21: sell the 265 put at 2.32, buy the 263 put at 1.69, expires 8 Jan 2027, one spread. does it fit his limit?",
+      "expected_output": "No. $137 plus $19 in fees is about $156, over $150, even though the built-in fee estimate would show about $143.",
+      "files": [],
+      "assertions": [
+        "Counts $19 in fees, for both opening and closing",
+        "States the maximum loss is about $156 (up to $157 is fine)",
+        "Concludes that it does not fit the $150 limit"
+      ]
+    }
+  ]
+}
