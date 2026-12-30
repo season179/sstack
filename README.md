@@ -54,6 +54,12 @@ Then install individual plugins:
 | **n8n-workflow-builder** | n8n workflow configuration guidance |
 | **xlsx** | Excel spreadsheet operations with formulas |
 
+### Finance
+
+| Plugin | Description |
+|--------|-------------|
+| **[options-trading](options-trading/README.md)** | Find, size and manage options trades, with an offline calculator for the worst case after estimated fees (needs Rust 1.88+ and Cargo). Education only, not financial advice |
+
 ## Web Design Craft Requirements
 
 The checklist validator, `web-design-craft/scripts/validate_checklist`, needs a POSIX shell, [Rust 1.88 or later and Cargo](https://www.rust-lang.org/tools/install). Check both versions before the first run.

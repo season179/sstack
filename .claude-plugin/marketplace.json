@@ -98,6 +98,14 @@
       "category": "automation"
     },
     {
+      "name": "options-trading",
+      "source": "./options-trading",
+      "description": "Use when finding, placing, managing or reviewing options trades, betting on a rise, fall or earnings with limited risk, earning income from shares or protecting them, even if options aren't mentioned.",
+      "author": { "name": "Season Saw" },
+      "keywords": ["options", "trading", "spreads", "hedging", "risk"],
+      "category": "finance"
+    },
+    {
       "name": "pino-logger",
       "source": "./pino-logger",
       "description": "Provides patterns and configuration for Pino, the high-performance JSON logger. Triggers when building logging systems, configuring transports, creating child loggers, implementing log redaction, integrating with Express/Fastify/Hono, or working with pino-http, pino-pretty, structured logging, request logging, or TypeScript/Bun logging setups.",
