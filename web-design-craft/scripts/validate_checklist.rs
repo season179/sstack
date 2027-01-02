@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::error::Error;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs::File;
 use std::io::{self, IsTerminal, Read, Write};
@@ -17,7 +17,11 @@ use unicode_casefold::UnicodeCaseFold;
 use unicode_normalization::UnicodeNormalization;
 
 const LAST_ID: u8 = 32;
+const ID_RULE: &str = "Use a string from \"01\" to \"32\"";
 const MAX_ERRORS: usize = 50;
+const MAX_UNEXPECTED_KEYS: usize = 3;
+/// Long enough to show a real path in full.
+const MAX_ARG_CHARS: usize = 300;
 
 /// A detail made only of these words (any case or punctuation) says nothing specific.
 const FILLER_WORDS: &[&str] = &[
@@ -76,39 +80,34 @@ const USAGE: &str = "usage: validate_checklist [-h] [path]";
 const HELP: &str = r#"
 Check that a web design checklist is complete, then total it.
 
-positional arguments:
-  path        JSON file, or - for stdin (default)
-
-options:
+  path        UTF-8 JSON file, or - for stdin (default)
   -h, --help  show this help message and exit
 
-Provide a UTF-8 JSON array with one object per check, "01" through "32".
-Each needs an id, a status and one specific observation or reason.
+Provide one JSON object covering every ID from "01" to "32" exactly once.
+Give each ID one result with a specific observation or reason:
+  "04": {"pass": "Consistent invoice terminology"}
+  "08": {"defect": "Checkbox opens invoice"}
+  "25": {"missing": "Still image cannot show hover"}
+  "03 13 21": {"na": "No dialogs, live status or photos"}
+Defects and missing evidence count as Fail. Only "na" can group IDs,
+separated by single spaces.
 
-Example rows (supply all 32)
-  {"id":"01","status":"Pass","evidence":"Both themes have neutral borders."}
-  {"id":"08","status":"Fail","evidence":"Checking a row opens its invoice."}
-  {"id":"21","status":"Not applicable","reason":"Invoices need no photos."}
-  {"id":"25","status":"Fail","missing":"Need a live view to check hover."}
+Example, run from the skill directory:
+scripts/validate_checklist - <<'JSON'
+{"01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31":{"na":"Isolated filter restoration test"},"32":{"pass":"Copied URL restored the price range"}}
+JSON
 
-Compact example (supply all 32). Only "na" can group IDs with one shared
-reason. Separate IDs with a single space.
-  {"03 13 21":{"na":"No dialog, live indicator or photos"},
-   "02":{"pass":"One action label"},
-   "08":{"defect":"Checkbox opens invoice"},
-   "25":{"missing":"No hover evidence"}}
+Prints one JSON line to stdout:
+{"overall":"Pass","counts":{"Pass":1,"Fail":0,"Not applicable":31},"defects":[],"unverified":[]}
 
-Run with a file or standard input
-  scripts/validate_checklist results.json
-  scripts/validate_checklist - < results.json
-
-The JSON summary includes overall, counts, defects and unverified IDs.
-Missing evidence counts as Fail. The reviewer judges the evidence.
+An array of 32 rows also works. Pass takes "evidence", Fail takes "evidence"
+or "missing", and Not applicable takes "reason":
+  {"id":"01","status":"Pass","evidence":"Both themes have neutral borders"}
 
 Exit codes
   0  Pass
   1  Fail or all 32 checks are Not applicable
-  2  Invalid input, usage or I/O error. See stderr."#;
+  2  Invalid input, usage, build or I/O error. See stderr."#;
 
 /// A JSON value that keeps key order and rejects duplicate keys at any depth.
 enum Json {
@@ -245,8 +244,8 @@ impl Outcome {
         }
     }
 
-    fn check_detail(self, detail: &Json) -> Result<(), String> {
-        let field = self.detail_field();
+    /// Check the detail found under `field`, whose name depends on the format.
+    fn check_detail(self, field: &str, detail: &Json) -> Result<(), String> {
         match detail {
             Json::String(text) if is_filler(text) => Err(format!(
                 "\"{field}\" needs specific text, not {}",
@@ -297,7 +296,12 @@ fn row_outcome(row: &[(String, Json)]) -> Result<Outcome, Vec<String>> {
         .collect();
     if !unexpected.is_empty() {
         unexpected.sort_unstable();
-        let keys: Vec<String> = unexpected.into_iter().map(quote).collect();
+        let hidden = unexpected.len().saturating_sub(MAX_UNEXPECTED_KEYS);
+        unexpected.truncate(MAX_UNEXPECTED_KEYS);
+        let mut keys: Vec<String> = unexpected.into_iter().map(quote).collect();
+        if hidden > 0 {
+            keys.push(format!("and {hidden} more"));
+        }
         problems.push(format!(
             "unexpected key for {status_name}: {}",
             keys.join(", ")
@@ -318,16 +322,49 @@ fn row_outcome(row: &[(String, Json)]) -> Result<Outcome, Vec<String>> {
             wanted.join(" or ")
         ));
     }
-    problems.extend(
-        details
-            .iter()
-            .filter_map(|(outcome, detail)| outcome.check_detail(detail).err()),
-    );
+    problems.extend(details.iter().filter_map(|(outcome, detail)| {
+        outcome.check_detail(outcome.detail_field(), detail).err()
+    }));
 
     match details[..] {
         [(outcome, _)] if problems.is_empty() => Ok(outcome),
         _ => Err(problems),
     }
+}
+
+/// Read the outcome of one compact entry, or list its problems apart from its IDs.
+fn compact_outcome(ids: &str, result: &Json) -> Result<Outcome, Vec<String>> {
+    let mut problems = Vec::new();
+    if ids.split(' ').any(str::is_empty) {
+        problems.push("use single spaces between IDs with no padding".into());
+    }
+    let single = match result {
+        Json::Object(entries) => match &entries[..] {
+            [(key, detail)] => Outcome::ALL
+                .into_iter()
+                .find(|outcome| outcome.compact_key() == key)
+                .map(|outcome| (outcome, detail)),
+            _ => None,
+        },
+        _ => None,
+    };
+    let Some((outcome, detail)) = single else {
+        problems.push("needs an object with exactly one key: pass, defect, missing or na".into());
+        return Err(problems);
+    };
+    if outcome != Outcome::NotApplicable && compact_ids(ids).count() > 1 {
+        problems.push("only \"na\" may group IDs".into());
+    }
+    problems.extend(outcome.check_detail(outcome.compact_key(), detail).err());
+    if problems.is_empty() {
+        Ok(outcome)
+    } else {
+        Err(problems)
+    }
+}
+
+fn compact_ids(ids: &str) -> impl Iterator<Item = &str> {
+    ids.split(' ').filter(|id| !id.is_empty())
 }
 
 /// A check number, written as two digits.
@@ -359,7 +396,6 @@ impl Serialize for CheckId {
 /// Collects every problem so that one run reports them all.
 #[derive(Default)]
 struct Checker {
-    items: usize,
     outcomes: BTreeMap<CheckId, Outcome>,
     seen: BTreeSet<CheckId>,
     duplicates: BTreeSet<CheckId>,
@@ -367,79 +403,54 @@ struct Checker {
 }
 
 impl Checker {
-    fn add_row(&mut self, row: &Json) {
+    fn add_row(&mut self, number: usize, row: &Json) {
+        let mut label = format!("item {number}");
         let Json::Object(row) = row else {
-            self.items += 1;
-            self.errors
-                .push(format!("item {}: must be an object", self.items));
+            self.errors.push(format!("{label}: must be an object"));
             return;
         };
         let id = match field(row, "id") {
             Some(Json::String(text)) => parse_id(text),
-            Some(other) => Err(format!("unknown id {}", other.show())),
-            None => Err("\"id\" is required".into()),
+            Some(other) => Err(unknown_id(&other.show())),
+            None => Err(format!("\"id\" is required. {ID_RULE}")),
         };
-        self.add(id, row_outcome(row));
+        if let Ok(id) = id {
+            label.push_str(&format!(" (id {id})"));
+        }
+        let outcome = self.keep(&label, row_outcome(row));
+        self.add(&label, id, outcome);
     }
 
-    fn add_compact(&mut self, ids: &str, result: &Json) -> Result<(), String> {
-        let single = match result {
-            Json::Object(entries) => match &entries[..] {
-                [(key, detail)] => Outcome::ALL
-                    .into_iter()
-                    .find(|outcome| outcome.compact_key() == key)
-                    .map(|outcome| (outcome, detail)),
-                _ => None,
-            },
-            _ => None,
-        };
-        let Some((outcome, detail)) = single else {
-            return Err(format!(
-                "{} needs an object with exactly one key: pass, defect, missing or na",
-                quote(ids)
-            ));
-        };
-        if ids.split(' ').any(str::is_empty) {
-            return Err(format!(
-                "{}: use single spaces between IDs with no padding",
-                quote(ids)
-            ));
+    /// Report a problem once per entry, however many IDs share it.
+    fn add_compact(&mut self, ids: &str, result: &Json) {
+        let label = quote(ids);
+        let outcome = self.keep(&label, compact_outcome(ids, result));
+        for id in compact_ids(ids) {
+            self.add(&label, parse_id(id), outcome);
         }
-        if ids.contains(' ') && outcome != Outcome::NotApplicable {
-            return Err(format!("{}: only \"na\" may group IDs", quote(ids)));
-        }
-
-        let checked = outcome.check_detail(detail);
-        for id in ids.split(' ') {
-            let result = checked.clone().map(|()| outcome);
-            self.add(parse_id(id), result.map_err(|problem| vec![problem]));
-        }
-        Ok(())
     }
 
-    fn add(&mut self, id: Result<CheckId, String>, outcome: Result<Outcome, Vec<String>>) {
-        self.items += 1;
-        let mut label = format!("item {}", self.items);
-        match &id {
+    /// Return a valid outcome, or record why there is none.
+    fn keep(&mut self, label: &str, outcome: Result<Outcome, Vec<String>>) -> Option<Outcome> {
+        outcome
+            .map_err(|problems| {
+                let lines = problems.iter().map(|problem| format!("{label}: {problem}"));
+                self.errors.extend(lines);
+            })
+            .ok()
+    }
+
+    fn add(&mut self, label: &str, id: Result<CheckId, String>, outcome: Option<Outcome>) {
+        match id {
             Ok(id) => {
-                label.push_str(&format!(" (id {id})"));
-                if !self.seen.insert(*id) {
-                    self.duplicates.insert(*id);
+                if !self.seen.insert(id) {
+                    self.duplicates.insert(id);
                 }
-            }
-            Err(problem) => self.errors.push(format!(
-                "{label}: {problem}. Use a string from \"01\" to \"{LAST_ID}\""
-            )),
-        }
-        match outcome {
-            Ok(outcome) => {
-                if let Ok(id) = id {
+                if let Some(outcome) = outcome {
                     self.outcomes.insert(id, outcome);
                 }
             }
-            Err(problems) => self
-                .errors
-                .extend(problems.iter().map(|problem| format!("{label}: {problem}"))),
+            Err(problem) => self.errors.push(format!("{label}: {problem}")),
         }
     }
 
@@ -469,7 +480,11 @@ impl Checker {
 }
 
 fn parse_id(text: &str) -> Result<CheckId, String> {
-    CheckId::parse(text).ok_or_else(|| format!("unknown id {}", quote(text)))
+    CheckId::parse(text).ok_or_else(|| unknown_id(&quote(text)))
+}
+
+fn unknown_id(shown: &str) -> String {
+    format!("unknown id {shown}. {ID_RULE}")
 }
 
 fn join_ids<'a>(ids: impl IntoIterator<Item = &'a CheckId>) -> String {
@@ -477,19 +492,23 @@ fn join_ids<'a>(ids: impl IntoIterator<Item = &'a CheckId>) -> String {
     ids.join(", ")
 }
 
-/// Accept either format: an array of rows or a compact object.
+/// Accept either format: a compact object or an array of rows.
 fn validate(document: &Json) -> Result<BTreeMap<CheckId, Outcome>, String> {
     let mut checker = Checker::default();
     match document {
-        Json::Array(rows) => rows.iter().for_each(|row| checker.add_row(row)),
+        Json::Array(rows) => {
+            for (index, row) in rows.iter().enumerate() {
+                checker.add_row(index + 1, row);
+            }
+        }
         Json::Object(entries) => {
             for (ids, result) in entries {
-                checker.add_compact(ids, result)?;
+                checker.add_compact(ids, result);
             }
         }
         Json::Scalar(_) | Json::String(_) => {
             return Err(format!(
-                "top level must be a JSON array of {LAST_ID} objects or a compact object"
+                "top level must be one JSON object covering all {LAST_ID} checks (see --help)"
             ));
         }
     }
@@ -547,6 +566,32 @@ impl Summary {
     }
 }
 
+/// Quote a command-line argument, which could be a whole checklist.
+fn show_arg(arg: &OsStr) -> String {
+    let text = format!("{arg:?}");
+    match text.char_indices().nth(MAX_ARG_CHARS) {
+        Some((end, _)) => format!("{}...", &text[..end]),
+        None => text,
+    }
+}
+
+fn open_file(path: &Path) -> Result<File, String> {
+    File::open(path).map_err(|error| {
+        let shown = show_arg(path.as_os_str());
+        let hint = if path
+            .as_os_str()
+            .as_encoded_bytes()
+            .first()
+            .is_some_and(|byte| b"{[".contains(byte))
+        {
+            ". To pass JSON directly, send it through stdin"
+        } else {
+            ""
+        };
+        format!("cannot open {shown}: {error}{hint}")
+    })
+}
+
 fn read_input(path: &Path) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut data = Vec::new();
     if path == Path::new("-") {
@@ -558,13 +603,12 @@ fn read_input(path: &Path) -> Result<Vec<u8>, Box<dyn Error>> {
             .read_to_end(&mut data)
             .map_err(|error| format!("cannot read stdin: {error}"))?;
     } else {
-        let mut file =
-            File::open(path).map_err(|error| format!("cannot open {path:?}: {error}"))?;
+        let mut file = open_file(path)?;
         if file.is_terminal() {
             return Err("expected a JSON file, received a terminal".into());
         }
         file.read_to_end(&mut data)
-            .map_err(|error| format!("cannot read {path:?}: {error}"))?;
+            .map_err(|error| format!("cannot read {}: {error}", show_arg(path.as_os_str())))?;
     }
     Ok(data)
 }
@@ -581,6 +625,9 @@ fn run(path: &Path) -> Result<bool, Box<dyn Error>> {
     let data = read_input(path)?;
     let text = std::str::from_utf8(&data)
         .map_err(|error| format!("input is not valid UTF-8 (byte {})", error.valid_up_to()))?;
+    if text.trim().is_empty() {
+        return Err("input is empty. Pipe in JSON or provide a file path (see --help)".into());
+    }
     let document: Json =
         serde_json::from_str(text).map_err(|error| format!("invalid JSON: {error}"))?;
     let summary = Summary::new(&validate(&document)?);
@@ -609,7 +656,7 @@ fn parse_args(args: impl Iterator<Item = OsString>) -> Result<Command, String> {
         }
     }
     if let Some(extra) = unknown.as_ref().or(paths.get(1)) {
-        return Err(format!("unrecognized argument {extra:?}"));
+        return Err(format!("unrecognized argument {}", show_arg(extra)));
     }
     Ok(Command::Validate(paths.pop().unwrap_or_else(|| "-".into())))
 }

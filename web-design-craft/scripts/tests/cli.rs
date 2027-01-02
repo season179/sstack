@@ -235,10 +235,10 @@ fn invalid_compact_entries_are_rejected() {
             json!({"01 02": {"na": "No photos"}, "02": {"pass": "One label"}}),
             "duplicate IDs: 02\n",
         ),
-        (json!({"01": {"na": 1}}), "\"reason\" must be a string"),
+        (json!({"01": {"na": 1}}), "\"01\": \"na\" must be a string"),
         (
             json!({"01": {"defect": "failed"}}),
-            "\"evidence\" needs specific text",
+            "\"01\": \"defect\" needs specific text",
         ),
     ];
     for (document, message) in cases {
@@ -247,13 +247,72 @@ fn invalid_compact_entries_are_rejected() {
 }
 
 #[test]
+fn every_compact_problem_is_reported_once() {
+    let document = json!({
+        "01": "One label",
+        "02 03": {"pass": "One label"},
+        "04 05 06": {"na": "TBD"},
+        "07 40": {"na": "No photos"},
+        "08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31":
+            {"na": "No photos"},
+    });
+    let output = validate(&document);
+    assert_rejected(&output, "invalid checklist\n");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let mut problems: Vec<&str> = stderr.lines().skip(1).map(str::trim).collect();
+    problems.sort_unstable();
+    assert_eq!(
+        problems,
+        [
+            "\"01\": needs an object with exactly one key: pass, defect, missing or na",
+            "\"02 03\": only \"na\" may group IDs",
+            "\"04 05 06\": \"na\" needs specific text, not \"TBD\"",
+            "\"07 40\": unknown id \"40\". Use a string from \"01\" to \"32\"",
+            "missing IDs: 32",
+        ]
+    );
+}
+
+/// Agent harnesses can cut long output, which would hide the useful part.
+#[test]
+fn diagnostics_stay_short() {
+    // Large enough that dropping the key or problem limit exceeds the size checked below.
+    let long = "x".repeat(300);
+    let rows: Vec<Value> = (0..60)
+        .map(|_| {
+            let mut row = json!({"id": long, "status": "Pass", "evidence": "One label"});
+            for key in 0..20 {
+                row[format!("{key}{long}")] = json!(1);
+            }
+            row
+        })
+        .collect();
+    let output = validate(&json!(rows));
+    assert!(output.stderr.len() < 15_000, "{}", output.stderr.len());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains(&long), "long IDs and keys are shortened");
+    assert_rejected(&output, "and 17 more\n");
+    assert_rejected(&output, " more problems\n");
+
+    // Passing the checklist itself as the argument is an easy mistake.
+    let checklist = json!({"01": {"pass": "x".repeat(5_000)}}).to_string();
+    let output = run(Command::new(BINARY).arg(&checklist), "");
+    assert_rejected(&output, "send it through stdin");
+    assert!(output.stderr.len() < 1_000, "{}", output.stderr.len());
+    let output = run(Command::new(BINARY).args(["-", &checklist]), "");
+    assert_rejected(&output, "unrecognized argument");
+    assert!(output.stderr.len() < 1_000, "{}", output.stderr.len());
+}
+
+#[test]
 fn invalid_documents_are_rejected() {
-    let cases: [(&[u8], &str); 6] = [
-        (b"", "invalid JSON"),
+    let cases: [(&[u8], &str); 7] = [
+        (b"", "input is empty. Pipe in JSON"),
+        (b" \n", "input is empty. Pipe in JSON"),
         (b"[", "invalid JSON"),
         (b"[NaN]", "invalid JSON"),
         (b"[] []", "invalid JSON"),
-        (b"null", "top level must be"),
+        (b"null", "top level must be one JSON object"),
         (b"[\"\xff\"]", "not valid UTF-8 (byte 2)"),
     ];
     for (input, message) in cases {
@@ -278,6 +337,79 @@ fn command_line_errors_are_reported() {
     }
 }
 
+/// The help text is the first thing an agent reads, so its example must work as printed.
+#[cfg(unix)]
+#[test]
+fn help_example_runs_as_printed() {
+    use std::os::unix::fs::symlink;
+    use std::{fs, path::Path};
+
+    let output = run(Command::new(BINARY).arg("--help"), "");
+    assert_eq!(output.status.code(), Some(0));
+    assert!(output.stderr.is_empty());
+    let help = String::from_utf8(output.stdout).expect("help is UTF-8");
+    let start = help.find("\nscripts/validate_checklist - <<'JSON'\n");
+    let (example, rest) = help[start.expect("help has an example")..]
+        .split_once("\nJSON\n")
+        .expect("the heredoc ends");
+
+    let skill = Path::new(env!("CARGO_TARGET_TMPDIR")).join("help example");
+    let _ = fs::remove_dir_all(&skill);
+    fs::create_dir_all(skill.join("scripts")).expect("skill directory is created");
+    symlink(BINARY, skill.join("scripts/validate_checklist")).expect("validator is linked");
+    let mut shell = Command::new("sh");
+    shell
+        .current_dir(&skill)
+        .args(["-c", &format!("{example}\nJSON\n")]);
+    let result = run(&mut shell, "");
+    assert_eq!(result.status.code(), Some(0));
+    assert!(result.stderr.is_empty());
+    let printed = String::from_utf8(result.stdout).expect("summary is UTF-8");
+    assert!(
+        rest.contains(&printed),
+        "help shows the real summary: {printed}"
+    );
+}
+
+/// A failed build is a tool error, so it must not exit 1 like a checklist result.
+#[cfg(unix)]
+#[test]
+fn launcher_reports_a_failed_build() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
+    use std::{env, fs};
+
+    let work = Path::new(env!("CARGO_TARGET_TMPDIR")).join("failed build");
+    let _ = fs::remove_dir_all(&work);
+    let (bin, cache) = (work.join("bin"), work.join("cache"));
+    fs::create_dir_all(&bin).expect("fixture directory is created");
+    for (name, script) in [
+        ("cargo", "echo 'network is down' >&2; exit 1"),
+        ("rustc", "echo 'host: test-host'"),
+    ] {
+        let tool = bin.join(name);
+        fs::write(&tool, format!("#!/bin/sh\n{script}\n")).expect("fake tool is written");
+        fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).expect("tool is runnable");
+    }
+    let path = env::var_os("PATH").expect("PATH is set");
+    let path = env::join_paths([bin].into_iter().chain(env::split_paths(&path))).unwrap();
+    let mut launcher = Command::new(concat!(env!("CARGO_MANIFEST_DIR"), "/validate_checklist"));
+    launcher.env("PATH", path).env("XDG_CACHE_HOME", &cache);
+    let output = run(&mut launcher, "");
+    assert_rejected(
+        &output,
+        "network is down\nerror: cannot build the validator. Fix",
+    );
+
+    let version: Vec<PathBuf> = fs::read_dir(cache.join("web-design-craft"))
+        .expect("cache exists")
+        .map(|entry| entry.expect("entry is readable").path())
+        .collect();
+    assert_eq!(version.len(), 1);
+    let left = fs::read_dir(&version[0]).expect("version exists").count();
+    assert_eq!(left, 0, "no build tree or binary is left");
+}
+
 /// Concurrent first runs must publish one usable binary and leave no build trees.
 #[cfg(unix)]
 #[test]
@@ -299,10 +431,14 @@ fn launcher_builds_in_a_cache_and_preserves_the_command_line_interface() {
     }
     fs::write(project.join("Cargo.toml"), "[workspace]\nmembers = []\n")
         .expect("workspace manifest is written");
+    // The project's own build settings must not reach the validator's build.
     fs::create_dir(project.join(".cargo")).unwrap();
+    fs::create_dir(project.join("vendor")).unwrap();
     fs::write(
         project.join(".cargo/config.toml"),
-        "[build]\nrustflags = ['--invalid-parent-flag']\n",
+        "[build]\nrustflags = ['--invalid-parent-flag']\n\
+         [source.crates-io]\nreplace-with = 'vendored'\n\
+         [source.vendored]\ndirectory = 'vendor'\n",
     )
     .expect("parent compiler settings are written");
     for file in [
