@@ -58,22 +58,26 @@ if [ ! -x "$binary" ]; then
         die "Rust 1.88 or later is required. Install it from https://rustup.rs"
     # Always build a native executable, even in a cross-compilation environment.
     (
-        cd "$source_dir" || exit 2
         # Let the toolchain find the user's home independently of the build cache.
         case ${HOME:-} in /*) ;; *) unset HOME ;; esac
         unset CARGO_BUILD_TARGET RUSTFLAGS CARGO_BUILD_RUSTFLAGS
-        # An explicit empty value also overrides target flags in parent projects.
+        # An explicit empty value also overrides flags in the user's Cargo config.
         export CARGO_ENCODED_RUSTFLAGS=''
-        host=$(rustc -vV | sed -n 's/^host: //p')
-        [ -n "$host" ] || exit 2
         # Cargo can replace a shared output before another launcher publishes it.
         # Isolate concurrent builds, then rename on the same filesystem.
         mkdir -p "$cache/$key" || exit 2
         build=$(mktemp -d "$cache/$key/build.XXXXXXXX") || exit 2
         trap 'rm -rf "$build"' EXIT
         trap 'exit 2' HUP INT TERM
-        cargo build --quiet --release --locked --target "$host" --target-dir "$build" || exit 2
+        # Cargo reads settings from the working directory and its parents. Build here
+        # so an enclosing project cannot redirect dependencies or the compiler.
+        cd "$build" || exit 2
+        host=$(rustc -vV | sed -n 's/^host: //p')
+        [ -n "$host" ] || exit 2
+        cargo build --quiet --release --locked --manifest-path "$source_dir/Cargo.toml" \
+            --target "$host" --target-dir "$build" || exit 2
         mv -f "$build/$host/release/validate_checklist" "$binary"
-    ) </dev/null >&2 || die "cannot build the validator"
+    ) </dev/null >&2 ||
+        die "cannot build the validator. Fix the error above and retry. The first build may need network access"
 fi
 exec "$binary" "$@"

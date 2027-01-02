@@ -36,7 +36,7 @@ Then install individual plugins:
 | **design-system-extractor** | Extract design tokens from websites/screenshots |
 | **data-table-patterns** | TanStack Table patterns with shadcn/ui (grouping, pinning, filtering) |
 | **creating-mermaid-diagrams** | MermaidJS diagrams with proper layout |
-| **[web-design-craft](web-design-craft/SKILL.md)** | Build and review web interfaces with 32 mandatory design checks (validator needs [Rust 1.88+ and Cargo](#web-design-craft-requirements)) |
+| **[web-design-craft](web-design-craft/SKILL.md)** | Build, redesign, and review web interfaces and dashboards with 32 mandatory design checks (validator needs [Rust 1.88+ and Cargo](#web-design-craft-requirements)) |
 
 ### Developer Tools
 

@@ -132,9 +132,9 @@
     {
       "name": "web-design-craft",
       "source": "./web-design-craft",
-      "description": "Build and review web interfaces with 32 mandatory checks for usability, layout, accessibility, and motion. The checklist validator requires Rust 1.88+ and Cargo.",
+      "description": "Build, redesign, and review web interfaces and dashboards with 32 mandatory checks for layout, usability, accessibility, and motion. Validator needs Rust 1.88+ and Cargo.",
       "author": { "name": "Season Saw" },
-      "keywords": ["web-design", "ui", "ux", "accessibility", "motion"],
+      "keywords": ["web-design", "ui", "ux", "dashboards", "accessibility", "motion"],
       "category": "design"
     },
     {
